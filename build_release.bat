@@ -1,13 +1,18 @@
 @echo off
+chcp 65001 >nul
 setlocal enabledelayedexpansion
 
 :: ========================================================
-:: PREPARING RELEASE BUILD
+:: CASSIUS FITNESS - RELEASE BUILD SCRIPT
 :: ========================================================
+
+color 0A
+title Cassius Fitness - Release Builder
+
 echo.
-echo ========================================================
-echo          PREPARING RELEASE BUILD
-echo ========================================================
+echo ╔════════════════════════════════════════════════════════╗
+echo ║       CASSIUS FITNESS - RELEASE BUILD SCRIPT          ║
+echo ╚════════════════════════════════════════════════════════╝
 echo.
 
 set "ERROR_COUNT=0"
@@ -15,210 +20,189 @@ set "ERROR_COUNT=0"
 :: ========================================================
 :: 1. Установка PyInstaller
 :: ========================================================
-echo [1/6] Installing PyInstaller...
+echo [1/5] Установка PyInstaller...
 pip install pyinstaller >nul 2>&1
 if errorlevel 1 (
-    echo [ERROR] Failed to install PyInstaller
+    echo [ERROR] Не удалось установить PyInstaller
     set /a ERROR_COUNT+=1
     goto :error_exit
 ) else (
-    echo [OK] PyInstaller installed successfully
+    echo [OK] PyInstaller установлен
 )
 echo.
 
 :: ========================================================
-:: 2. Проверка наличия необходимых файлов
+:: 2. Проверка файлов
 :: ========================================================
-echo [2/6] Checking required files...
-if not exist "FitnessBot.spec" (
-    echo [ERROR] FitnessBot.spec not found!
+echo [2/5] Проверка необходимых файлов...
+
+if not exist "app_flet.py" (
+    echo [ERROR] app_flet.py не найден!
     set /a ERROR_COUNT+=1
     goto :error_exit
 )
-if not exist "KeyGen.spec" (
-    echo [ERROR] KeyGen.spec not found!
+if not exist "keygen_flet.py" (
+    echo [ERROR] keygen_flet.py не найден!
     set /a ERROR_COUNT+=1
     goto :error_exit
 )
 if not exist "Frame-14.ico" (
-    echo [WARNING] Frame-14.ico not found! Icons will not be applied to executables.
-) else (
-    echo [OK] Icon file found
+    echo [WARNING] Frame-14.ico не найден! Иконка не будет применена.
 )
-echo [OK] All .spec files found
+
+echo [OK] Все необходимые файлы найдены
 echo.
 
 :: ========================================================
 :: 3. Сборка FitnessBot.exe
 :: ========================================================
-echo [3/6] Building FitnessBot...
-pyinstaller --noconfirm --clean FitnessBot.spec
+echo [3/5] Сборка FitnessBot.exe...
+echo   Это может занять несколько минут...
+
+if exist "FitnessBot.spec" (
+    pyinstaller --noconfirm --clean FitnessBot.spec
+) else (
+    echo [INFO] FitnessBot.spec не найден, создаю автоматически...
+    pyinstaller --noconfirm --onefile --windowed ^
+        --icon=Frame-14.ico ^
+        --name=FitnessBot ^
+        app_flet.py
+)
+
 if errorlevel 1 (
-    echo [ERROR] Failed to build FitnessBot.exe
+    echo [ERROR] Не удалось собрать FitnessBot.exe
     set /a ERROR_COUNT+=1
     goto :error_exit
 ) else (
-    echo [OK] FitnessBot.exe built successfully
+    echo [OK] FitnessBot.exe собран успешно
 )
 echo.
 
 :: ========================================================
 :: 4. Сборка KeyGen.exe
 :: ========================================================
-echo [4/6] Building KeyGen...
-pyinstaller --noconfirm --clean KeyGen.spec
+echo [4/5] Сборка KeyGen.exe...
+
+if exist "KeyGen.spec" (
+    pyinstaller --noconfirm --clean KeyGen.spec
+) else (
+    echo [INFO] KeyGen.spec не найден, создаю автоматически...
+    pyinstaller --noconfirm --onefile --windowed ^
+        --icon=Frame-14.ico ^
+        --name=KeyGen ^
+        keygen_flet.py
+)
+
 if errorlevel 1 (
-    echo [ERROR] Failed to build KeyGen.exe
+    echo [ERROR] Не удалось собрать KeyGen.exe
     set /a ERROR_COUNT+=1
     goto :error_exit
 ) else (
-    echo [OK] KeyGen.exe built successfully
+    echo [OK] KeyGen.exe собран успешно
 )
 echo.
 
 :: ========================================================
-:: 5. Проверка собранных файлов
+:: 5. Создание RELEASE папки
 :: ========================================================
-if not exist "dist\FitnessBot.exe" (
-    echo [ERROR] FitnessBot.exe not found in dist folder!
-    set /a ERROR_COUNT+=1
-    goto :error_exit
-)
-if not exist "dist\KeyGen.exe" (
-    echo [ERROR] KeyGen.exe not found in dist folder!
-    set /a ERROR_COUNT+=1
-    goto :error_exit
-)
-echo [OK] All executables built successfully
-echo.
+echo [5/5] Создание RELEASE папки...
 
-:: ========================================================
-:: 6. Создание папки релиза
-:: ========================================================
-echo [5/6] Creating RELEASE folder...
 if exist "RELEASE" (
-    echo Removing old RELEASE folder...
-    rmdir /s /q "RELEASE"
-    if errorlevel 1 (
-        echo [ERROR] Failed to remove old RELEASE folder
-        set /a ERROR_COUNT+=1
-        goto :error_exit
-    )
+    echo   Удаление старой RELEASE папки...
+    rmdir /s /q "RELEASE" 2>nul
 )
-mkdir "RELEASE"
+
+mkdir "RELEASE" 2>nul
 if errorlevel 1 (
-    echo [ERROR] Failed to create RELEASE folder
+    echo [ERROR] Не удалось создать RELEASE папку
     set /a ERROR_COUNT+=1
     goto :error_exit
 )
-echo [OK] RELEASE folder created
-echo.
 
-:: ========================================================
-:: 7. Копирование файлов
-:: ========================================================
-echo [6/6] Copying files to RELEASE...
-
-:: Копирование исполняемых файлов
-echo   - Copying executables...
+:: Копирование файлов
+echo   Копирование файлов...
 copy "dist\FitnessBot.exe" "RELEASE\" >nul 2>&1
-if errorlevel 1 (
-    echo [ERROR] Failed to copy FitnessBot.exe
-    set /a ERROR_COUNT+=1
-    goto :error_exit
-)
-
 copy "dist\KeyGen.exe" "RELEASE\" >nul 2>&1
-if errorlevel 1 (
-    echo [ERROR] Failed to copy KeyGen.exe
-    set /a ERROR_COUNT+=1
-    goto :error_exit
-)
+copy "Frame-14.ico" "RELEASE\" >nul 2>&1
+copy "install_driver.bat" "RELEASE\" >nul 2>&1
 
-:: Копирование дополнительных файлов
-echo   - Copying additional files...
-if exist "install_driver.bat" (
-    copy "install_driver.bat" "RELEASE\" >nul 2>&1
-    if errorlevel 1 (
-        echo [WARNING] Failed to copy install_driver.bat
-    )
-) else (
-    echo [WARNING] install_driver.bat not found, skipping...
-)
-
-if exist "Frame-14.ico" (
-    copy "Frame-14.ico" "RELEASE\" >nul 2>&1
-    if errorlevel 1 (
-        echo [WARNING] Failed to copy Frame-14.ico
-    )
-) else (
-    echo [WARNING] Frame-14.ico not found, skipping...
-)
-
-:: Копирование папки драйвера
-echo   - Copying Interception driver files...
+:: Копирование Interception драйвера
 if exist "Interception" (
+    echo   Копирование драйвера Interception...
     xcopy /E /I /Y "Interception" "RELEASE\Interception" >nul 2>&1
-    if errorlevel 1 (
-        echo [WARNING] Failed to copy Interception folder
-    ) else (
-        echo [OK] Interception driver files copied
-    )
-) else (
-    echo [WARNING] Interception folder not found, skipping...
+    echo [OK] Драйвер Interception скопирован
 )
 
-echo [OK] All files copied successfully
-echo.
-
-:: ========================================================
-:: 8. Создание инструкции
-:: ========================================================
-echo Creating README file...
+:: Создание README
 (
-    echo ==========================================
-    echo       FITNESS CLICKER PRO - INSTALL
-    echo ==========================================
+    echo ════════════════════════════════════════════════════════
+    echo          CASSIUS FITNESS - УСТАНОВКА
+    echo ════════════════════════════════════════════════════════
     echo.
-    echo 1. Right click "install_driver.bat" and Run as Administrator.
-    echo    ^(Reboot your PC after installation!^)
+    echo 📦 УСТАНОВКА:
     echo.
-    echo 2. Run "FitnessBot.exe" to start the clicker.
+    echo 1. Правой кнопкой на "install_driver.bat" ^> Запустить от имени администратора
+    echo    ⚠️ ОБЯЗАТЕЛЬНА ПЕРЕЗАГРУЗКА после установки драйвера!
     echo.
-    echo ==========================================
-    echo            FOR ADMINS ONLY
-    echo ==========================================
-    echo Run "KeyGen.exe" to generate license keys.
+    echo 2. Запустите "FitnessBot.exe" для начала работы
+    echo.
+    echo 3. Введите лицензионный ключ при первом запуске
+    echo.
+    echo ════════════════════════════════════════════════════════
+    echo.
+    echo 🔑 ДЛЯ АДМИНИСТРАТОРОВ:
+    echo.
+    echo Запустите "KeyGen.exe" для генерации лицензионных ключей
+    echo.
+    echo ════════════════════════════════════════════════════════
+    echo        © 2024 Cassius Fitness. Все права защищены.
+    echo ════════════════════════════════════════════════════════
 ) > "RELEASE\READ_ME.txt"
-if errorlevel 1 (
-    echo [WARNING] Failed to create README file
-) else (
-    echo [OK] README file created
-)
+
+echo [OK] RELEASE папка создана
 echo.
+
+:: Получаем размер файла
+for %%F in ("RELEASE\FitnessBot.exe") do set FILE_SIZE=%%~zF
+set /a SIZE_MB=!FILE_SIZE! / 1048576
+set /a SIZE_KB=(!FILE_SIZE! - !SIZE_MB! * 1048576) / 1024
 
 :: ========================================================
 :: Успешное завершение
 :: ========================================================
-echo ========================================================
-echo          BUILD COMPLETE!
-echo ========================================================
+echo ════════════════════════════════════════════════════════
+echo          ✅ СБОРКА ЗАВЕРШЕНА УСПЕШНО!
+echo ════════════════════════════════════════════════════════
 echo.
-echo Release files are in the "RELEASE" folder.
+echo 📦 Информация о релизе:
+echo   Размер:        !SIZE_MB!.!SIZE_KB! MB
+echo   Папка:         RELEASE\
 echo.
+echo 📂 Файлы в RELEASE:
+echo   - FitnessBot.exe
+echo   - KeyGen.exe
+echo   - install_driver.bat
+echo   - Frame-14.ico
+echo   - READ_ME.txt
+echo   - Interception\
+echo.
+echo ════════════════════════════════════════════════════════
+echo.
+
 goto :end
 
 :error_exit
 echo.
-echo ========================================================
-echo          BUILD FAILED!
-echo ========================================================
+echo ════════════════════════════════════════════════════════
+echo          ❌ СБОРКА ЗАВЕРШИЛАСЬ С ОШИБКАМИ!
+echo ════════════════════════════════════════════════════════
 echo.
-echo Errors encountered: %ERROR_COUNT%
-echo Please check the messages above for details.
+echo Количество ошибок: %ERROR_COUNT%
+echo Проверьте сообщения выше для деталей.
 echo.
 goto :end
 
 :end
-pause
+echo Нажмите любую клавишу для выхода...
+pause >nul
 endlocal

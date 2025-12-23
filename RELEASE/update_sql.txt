@@ -1,0 +1,17 @@
+-- SQL команда для добавления версии 2.7
+-- Выполните это в вашей MySQL базе данных
+
+INSERT INTO app_versions 
+(version, download_url, changelog, size_mb, is_active)
+VALUES (
+    '2.7',
+    'https://github.com/Drakkkyla/fitnesmalinovka/releases/download/v2.7/FitnessBot.exe',
+    '✨ Обновление версии 2.7
+🔧 Улучшения и исправления
+⚡ Оптимизация производительности',
+    72.60,
+    1
+);
+
+-- Деактивировать старую версию (опционально):
+-- UPDATE app_versions SET is_active = 0 WHERE version < '2.7';

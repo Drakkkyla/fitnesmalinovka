@@ -14,7 +14,6 @@ import win32gui
 import webbrowser
 from pynput import keyboard
 import winsound
-import update_manager
 
 CONFIG_FILE = "config.json"
 
@@ -529,20 +528,6 @@ def main(page: ft.Page):
             license_badge_text
         ], spacing=4, alignment=ft.MainAxisAlignment.CENTER)
     )
-    
-    # Бейдж обновления (скрыт по умолчанию)
-    update_badge = ft.Container(
-        padding=ft.padding.symmetric(horizontal=10, vertical=5),
-        border_radius=18,
-        bgcolor=hex_with_opacity(0.15, C["accent_alt"]),
-        border=ft.border.all(1, hex_with_opacity(0.3, C["accent_alt"])),
-        content=ft.Row([
-            ft.Icon(name="download", size=14, color=C["accent_alt"]),
-            ft.Text("Обновление", size=10, weight="bold", color=C["accent_alt"])
-        ], spacing=4, alignment=ft.MainAxisAlignment.CENTER),
-        visible=False,
-        on_click=lambda e: show_update_dialog()
-    )
 
     header = ft.Row([
         ft.Row([
@@ -552,7 +537,7 @@ def main(page: ft.Page):
                 ft.Text("Адаптивная система автокликера", size=11, color=C["text_secondary"])
             ], spacing=0)
         ], spacing=10),
-        ft.Row([update_badge, license_badge, status_badge], spacing=8)
+        ft.Row([license_badge, status_badge], spacing=8)
     ], alignment=ft.MainAxisAlignment.SPACE_BETWEEN, vertical_alignment=ft.CrossAxisAlignment.CENTER)
 
     stat_time = ft.Text("00:00:00", size=20, weight="bold", color=C["text_primary"], font_family="Inter")
@@ -801,139 +786,6 @@ def main(page: ft.Page):
             ),
         )
 
-    # --- UPDATE DIALOG ---
-    update_info_global = {"version": None, "url": None, "changelog": None, "size_mb": 0}
-    
-    def show_update_dialog():
-        """Показывает диалог с информацией об обновлении"""
-        if not update_info_global["version"]:
-            return
-        
-        changelog_text = update_info_global.get("changelog", "Новая версия доступна")
-        size_text = f"{update_info_global.get('size_mb', 0):.1f} MB"
-        
-        progress_bar = ft.ProgressBar(width=400, visible=False, color=C["accent"])
-        progress_text = ft.Text("", size=12, color=C["text_secondary"], visible=False)
-        
-        def start_update(e):
-            nonlocal progress_bar, progress_text
-            btn_update.disabled = True
-            btn_later.disabled = True
-            progress_bar.visible = True
-            progress_text.visible = True
-            progress_text.value = "Загрузка обновления..."
-            
-            with page_update_lock:
-                page.update()
-            
-            def progress_callback(percent):
-                progress_bar.value = percent / 100
-                progress_text.value = f"Загружено: {percent:.1f}%"
-                with page_update_lock:
-                    try:
-                        page.update()
-                    except:
-                        pass
-            
-            def download_thread():
-                success = update_manager.download_and_install(
-                    update_info_global["url"],
-                    progress_callback
-                )
-                
-                if success:
-                    progress_text.value = "Обновление устанавливается... Приложение будет перезапущено."
-                    with page_update_lock:
-                        try:
-                            page.update()
-                        except:
-                            pass
-                    time.sleep(2)
-                    # Приложение закроется автоматически через updater
-                else:
-                    progress_text.value = "Ошибка загрузки! Попробуйте позже."
-                    progress_text.color = C["error"]
-                    btn_update.disabled = False
-                    btn_later.disabled = False
-                    with page_update_lock:
-                        try:
-                            page.update()
-                        except:
-                            pass
-            
-            threading.Thread(target=download_thread, daemon=True).start()
-        
-        btn_update = ft.ElevatedButton(
-            "Обновить сейчас",
-            style=ft.ButtonStyle(
-                bgcolor=C["accent"],
-                color="white",
-                padding=12,
-                shape=ft.RoundedRectangleBorder(radius=8)
-            ),
-            on_click=start_update
-        )
-        
-        btn_later = ft.TextButton(
-            "Позже",
-            on_click=lambda e: page.close(update_dialog)
-        )
-        
-        update_dialog = ft.AlertDialog(
-            modal=True,
-            title=ft.Row([
-                ft.Icon(name="upgrade", color=C["accent_alt"], size=24),
-                ft.Text(f"Доступна новая версия {update_info_global['version']}", size=16, weight="bold")
-            ], spacing=10),
-            content=ft.Container(
-                width=450,
-                content=ft.Column([
-                    ft.Container(
-                        padding=12,
-                        border_radius=8,
-                        bgcolor=C["surface_alt"],
-                        content=ft.Column([
-                            ft.Text("Что нового:", size=12, weight="bold", color=C["text_primary"]),
-                            ft.Container(height=4),
-                            ft.Text(changelog_text, size=11, color=C["text_secondary"])
-                        ], spacing=4)
-                    ),
-                    ft.Container(height=8),
-                    ft.Row([
-                        ft.Icon(name="info_outline", size=16, color=C["text_secondary"]),
-                        ft.Text(f"Размер: {size_text}", size=11, color=C["text_secondary"])
-                    ], spacing=6),
-                    ft.Container(height=8),
-                    progress_bar,
-                    progress_text
-                ], spacing=8)
-            ),
-            actions=[btn_later, btn_update],
-            actions_alignment=ft.MainAxisAlignment.END
-        )
-        
-        page.open(update_dialog)
-    
-    def check_updates_background():
-        """Проверяет обновления в фоновом потоке"""
-        try:
-            time.sleep(3)  # Задержка перед проверкой
-            manager = update_manager.UpdateManager()
-            has_update, info = manager.check_for_updates()
-            
-            if has_update and info:
-                update_info_global.update(info)
-                update_badge.visible = True
-                
-                with page_update_lock:
-                    try:
-                        page.update()
-                        append_log(f"Доступна новая версия {info['version']}")
-                    except:
-                        pass
-        except Exception as e:
-            print(f"[UPDATE] Ошибка проверки обновлений: {e}")
-    
     def try_login(e):
         key = key_input.value.strip()
         if not key:
@@ -953,8 +805,6 @@ def main(page: ft.Page):
             root.controls[0] = build_dashboard(msg)
             with page_update_lock:
                 page.update()
-            # Запускаем проверку обновлений после успешного логина
-            threading.Thread(target=check_updates_background, daemon=True).start()
         else:
             key_input.error_text = msg
             with page_update_lock:
@@ -1066,8 +916,6 @@ def main(page: ft.Page):
         if valid:
             body = build_dashboard(msg)
             root.controls[0] = body
-            # Запускаем проверку обновлений после авто-логина
-            threading.Thread(target=check_updates_background, daemon=True).start()
         loading_overlay.visible = False
         page.update()
 
